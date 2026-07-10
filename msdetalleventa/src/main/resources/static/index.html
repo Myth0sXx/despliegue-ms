@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>MS Detalle Venta - Panel de pruebas</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 17px; margin-top: 32px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; width: 130px; }
+  button { padding: 7px 14px; border: none; border-radius: 4px; background: #2563eb; color: #fff; cursor: pointer; }
+  button.secondary { background: #6b7280; }
+  button.danger { background: #dc2626; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; }
+  th { background: #f3f4f6; }
+  #mensaje { margin: 10px 0; font-size: 14px; }
+  .ok { color: #15803d; }
+  .error { color: #b91c1c; }
+  a.swagger-link { display: inline-block; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<h1>MS Detalle Venta &mdash; Panel de pruebas</h1>
+<p>Interfaz simple para probar el CRUD del microservicio de forma directa desde el navegador.</p>
+<a class="swagger-link" href="/swagger-ui/index.html" target="_blank">Abrir Swagger UI</a>
+
+<div id="mensaje"></div>
+
+<h2>Crear / Editar detalle de venta</h2>
+<form id="form-detalle">
+  <input type="hidden" id="id">
+  <input type="number" id="ventaId" placeholder="ID Venta" required>
+  <input type="number" id="medicamentoId" placeholder="ID Medicamento" required>
+  <input type="number" id="cantidad" placeholder="Cantidad" required>
+  <input type="number" step="0.01" id="precioUnitario" placeholder="Precio unitario" required>
+  <button type="submit" id="btn-guardar">Crear</button>
+  <button type="button" class="secondary" id="btn-cancelar" style="display:none">Cancelar edición</button>
+</form>
+
+<h2>Buscar por ID</h2>
+<form id="form-buscar">
+  <input type="number" id="buscarId" placeholder="ID a buscar" required>
+  <button type="submit">Buscar</button>
+</form>
+
+<h2>Listado de detalles de venta</h2>
+<button type="button" id="btn-refrescar" class="secondary">Refrescar lista</button>
+<table>
+  <thead>
+    <tr>
+      <th>ID</th><th>Venta</th><th>Medicamento</th><th>Cantidad</th><th>Precio Unit.</th><th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody id="tabla-body"></tbody>
+</table>
+
+<script>
+const API = "/api/detalle-venta";
+
+function mostrarMensaje(texto, tipo) {
+  const div = document.getElementById("mensaje");
+  div.textContent = texto;
+  div.className = tipo;
+  setTimeout(() => { div.textContent = ""; }, 4000);
+}
+
+function limpiarFormulario() {
+  document.getElementById("id").value = "";
+  document.getElementById("ventaId").value = "";
+  document.getElementById("medicamentoId").value = "";
+  document.getElementById("cantidad").value = "";
+  document.getElementById("precioUnitario").value = "";
+  document.getElementById("btn-guardar").textContent = "Crear";
+  document.getElementById("btn-cancelar").style.display = "none";
+}
+
+async function cargarLista() {
+  try {
+    const res = await fetch(API);
+    if (!res.ok) throw new Error("No se pudo obtener el listado");
+    const datos = await res.json();
+    renderTabla(datos);
+  } catch (err) {
+    mostrarMensaje(err.message, "error");
+  }
+}
+
+function renderTabla(datos) {
+  const tbody = document.getElementById("tabla-body");
+  tbody.innerHTML = "";
+  datos.forEach(d => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${d.id}</td>
+      <td>${d.ventaId}</td>
+      <td>${d.medicamentoId}</td>
+      <td>${d.cantidad}</td>
+      <td>${d.precioUnitario}</td>
+      <td>
+        <button type="button" class="secondary" onclick="editar(${d.id})">Editar</button>
+        <button type="button" class="danger" onclick="eliminar(${d.id})">Eliminar</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+async function editar(id) {
+  try {
+    const res = await fetch(`${API}/${id}`);
+    if (!res.ok) throw new Error("No se encontró el registro");
+    const d = await res.json();
+    document.getElementById("id").value = d.id;
+    document.getElementById("ventaId").value = d.ventaId;
+    document.getElementById("medicamentoId").value = d.medicamentoId;
+    document.getElementById("cantidad").value = d.cantidad;
+    document.getElementById("precioUnitario").value = d.precioUnitario;
+    document.getElementById("btn-guardar").textContent = "Actualizar";
+    document.getElementById("btn-cancelar").style.display = "inline-block";
+  } catch (err) {
+    mostrarMensaje(err.message, "error");
+  }
+}
+
+async function eliminar(id) {
+  if (!confirm(`¿Eliminar el detalle de venta con id ${id}?`)) return;
+  try {
+    const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error("No se pudo eliminar el registro");
+    mostrarMensaje("Registro eliminado correctamente", "ok");
+    cargarLista();
+  } catch (err) {
+    mostrarMensaje(err.message, "error");
+  }
+}
+
+document.getElementById("form-detalle").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const id = document.getElementById("id").value;
+  const payload = {
+    ventaId: Number(document.getElementById("ventaId").value),
+    medicamentoId: Number(document.getElementById("medicamentoId").value),
+    cantidad: Number(document.getElementById("cantidad").value),
+    precioUnitario: Number(document.getElementById("precioUnitario").value)
+  };
+
+  try {
+    const res = await fetch(id ? `${API}/${id}` : API, {
+      method: id ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.mensaje || "Error al guardar el detalle de venta");
+    }
+
+    mostrarMensaje(id ? "Registro actualizado" : "Registro creado", "ok");
+    limpiarFormulario();
+    cargarLista();
+  } catch (err) {
+    mostrarMensaje(err.message, "error");
+  }
+});
+
+document.getElementById("btn-cancelar").addEventListener("click", limpiarFormulario);
+document.getElementById("btn-refrescar").addEventListener("click", cargarLista);
+
+document.getElementById("form-buscar").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("buscarId").value;
+  try {
+    const res = await fetch(`${API}/${id}`);
+    if (!res.ok) throw new Error("No se encontró el registro con ese id");
+    const d = await res.json();
+    renderTabla([d]);
+  } catch (err) {
+    mostrarMensaje(err.message, "error");
+  }
+});
+
+cargarLista();
+</script>
+
+</body>
+</html>
